@@ -1,4 +1,4 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MY FINANCE V6 — Fixed</title>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MY FINANCE V6 — Recovery Flow Fix</title>
 <style>
 :root{color-scheme:dark;--bg:#080d18;--p:#111b2b;--p2:#192840;--line:#293850;--muted:#91a2bb;--txt:#edf3fc;--blue:#66adff;--green:#5bd49b;--red:#ff858c}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,Segoe UI,sans-serif}.wrap{max-width:1080px;margin:auto;padding:18px}button,input,select{font:inherit}button{border:0;border-radius:10px;padding:11px 15px;background:var(--blue);color:#061426;font-weight:700;cursor:pointer}button.secondary{background:#263750;color:var(--txt)}input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0b1422;color:var(--txt)}.panel,.card{background:var(--p);border:1px solid var(--line);border-radius:16px;padding:17px}.stack{display:grid;gap:12px}.field{display:grid;gap:6px}.field label,.muted{color:var(--muted);font-size:12px}.top,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.top{margin-bottom:22px}.brand{font-size:20px;font-weight:900;letter-spacing:1px}.brand small{display:block;color:var(--muted);font-size:10px}.pill{border:1px solid var(--line);border-radius:99px;padding:5px 9px;color:var(--muted);font-size:11px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.balance{font-size:25px;font-weight:850;margin:8px 0}.auth{max-width:470px;margin:6vh auto}.hidden{display:none!important}.notice{background:#182a40;padding:11px;border-radius:10px;color:#c2d9f5;font-size:12px;line-height:1.5}.tabs,.actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.tabs button{background:#1a2940;color:var(--muted)}.tabs button.active{background:var(--blue);color:#061426}.formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.small{font-size:12px}.error{color:var(--red)}.success{color:var(--green)}table{width:100%;border-collapse:collapse;min-width:580px}td,th{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted)}.tablewrap{overflow:auto}.empty{text-align:center;color:var(--muted);padding:20px}.userrow{padding:12px 0;border-bottom:1px solid var(--line)}
 .report-row{display:grid;grid-template-columns:64px 1fr 110px;gap:10px;align-items:center;font-size:12px}
@@ -130,5 +130,32 @@ async function adminToggleActive(){if(profile.role!=='admin')return msg('adminSt
 
 function tab(t){['home','transactions','reports','admin'].forEach(x=>$(x).classList.toggle('hidden',x!==t));document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));if(t==='reports')loadReport()}
 async function logout(){await sb.auth.signOut();user=null;profile=null;show('auth')}
-(async()=>{let u=localStorage.getItem('mf_url'),k=localStorage.getItem('mf_key');if(u&&k){$('url').value=u;$('key').value=k;createSupabaseClient(u,k);$('status').textContent='TERHUBUNG';let {data,error}=await sb.auth.getSession();if(error){show('auth');return msg('authMsg',error.message)}const hashParams=new URLSearchParams(window.location.hash.slice(1));const isRecovery=hashParams.get('type')==='recovery';if(recoveryMode||isRecovery){recoveryMode=true;show('resetPassword');$('resetMsg').textContent='Buat password baru untuk melanjutkan.';$('resetMsg').className='small success'}else if(data.session)await loadApp();else show('auth')}else show('setup')})();
+(async()=>{
+  const u=localStorage.getItem('mf_url'),k=localStorage.getItem('mf_key');
+  if(!u||!k){show('setup');return;}
+  $('url').value=u;$('key').value=k;
+  // Simpan petunjuk recovery dari URL SEBELUM Supabase memproses/membersihkan hash.
+  const hashParams=new URLSearchParams(window.location.hash.replace(/^#/,''));
+  const recoveryFromUrl=hashParams.get('type')==='recovery';
+  const authError=hashParams.get('error_description')||hashParams.get('error');
+  createSupabaseClient(u,k);
+  $('status').textContent='TERHUBUNG';
+  const {data,error}=await sb.auth.getSession();
+  if(error){show('auth');return msg('authMsg','Gagal memeriksa sesi: '+error.message);}
+  if(authError){
+    show('auth');
+    let readable=authError.replace(/\+/g,' ').replace(/%20/g,' ');
+    msg('authMsg','Link pemulihan bermasalah: '+readable+'. Minta link reset yang baru.');
+    history.replaceState(null,document.title,window.location.pathname+window.location.search);
+    return;
+  }
+  if(recoveryFromUrl||recoveryMode){
+    if(!data.session){show('auth');return msg('authMsg','Sesi pemulihan tidak ditemukan atau link sudah kedaluwarsa. Minta link reset yang baru.');}
+    recoveryMode=true;show('resetPassword');
+    $('resetMsg').textContent='Link pemulihan diterima. Buat password baru di bawah.';
+    $('resetMsg').className='small success';
+    return;
+  }
+  if(data.session)await loadApp();else show('auth');
+})();
 </script></body></html>
