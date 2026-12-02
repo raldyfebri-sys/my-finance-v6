@@ -135,7 +135,7 @@ async function adminChangeEmail(){
   const target=$('adminTarget').value;
   const targetProfile=selectedAdminProfile();
   const newEmail=$('adminNewEmail').value.trim().toLowerCase();
-  const expectedUserId='73903e1b-c2da-4e7f-af57-2d5842fee567';
+  const expectedUserId='73903e1b-e2da-4e7f-af57-2d5842fee567';
   const expectedEmail='raldyfebri@proton.me';
   if(!targetProfile) return msg('adminEmailMsg','Pilih akun User terlebih dahulu.');
   if(target!==expectedUserId) return msg('adminEmailMsg','Pilih akun User lama yang benar (ID berawalan 73903e1b).');
